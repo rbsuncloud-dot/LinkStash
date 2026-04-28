@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "LinkStash",
+  "version": "0.1.0",
+  "description": "Capture tabs to your link stash in one click.",
+  "permissions": ["tabs", "storage", "favicon", "contextMenus"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Stash all tabs"
+  }
+}

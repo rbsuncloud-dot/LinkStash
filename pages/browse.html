@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>LinkStash — Stash</title>
+  <link rel="stylesheet" href="../shared/styles.css">
+  <style>
+    /* ── Remove horizontal padding from content-body so item rows go edge-to-edge ── */
+    .content-body { padding-left: 0; padding-right: 0; }
+
+    /* ── Static gradient header (title + search) ── */
+    .content-static-header {
+      flex-shrink: 0;
+      padding: var(--space-5) var(--space-5) var(--space-4);
+      background: linear-gradient(to bottom, #d4eaf8 0%, #e8f3fb 40%, var(--color-surface) 100%);
+    }
+
+    .content-page-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--color-text);
+      margin-bottom: var(--space-3);
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2);
+    }
+    .content-page-title .title-count {
+      font-size: var(--font-size-sm);
+      font-weight: 500;
+      color: var(--color-text-muted);
+      letter-spacing: 0;
+    }
+
+    /* ── Search bar (inside gradient header) ── */
+    .search-input {
+      width: 100%;
+      border: 1px solid rgba(55, 138, 221, 0.25);
+      border-radius: var(--radius-md);
+      padding: 7px var(--space-3) 7px 34px;
+      font-size: var(--font-size-base);
+      font-family: var(--font-family);
+      color: var(--color-text);
+      background: rgba(255,255,255,0.75)
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23b8b8b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E")
+        no-repeat 10px center;
+      outline: none;
+      backdrop-filter: blur(4px);
+      transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+    }
+    .search-input:focus {
+      border-color: var(--color-accent);
+      background-color: var(--color-surface);
+      box-shadow: 0 0 0 3px rgba(55,138,221,0.1);
+    }
+    .search-input::placeholder { color: var(--color-text-faint); }
+
+    /* ── Browse toolbar (select-all + bulk actions) ── */
+    .select-all-label {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      cursor: pointer;
+      user-select: none;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+    #selection-label {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+    .bulk-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-left: auto;
+    }
+    .bulk-actions[hidden] { display: none; }
+    #browse-toolbar.is-selection-active {
+      background: var(--item-selected-bg);
+      border-bottom-color: var(--color-accent);
+    }
+    #browse-toolbar.is-selection-active #selection-label {
+      font-weight: 700;
+      color: var(--color-accent);
+    }
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--color-danger);
+      border: 1px solid rgba(192,57,43,0.3);
+    }
+    .btn-danger-ghost:hover { background: #fff0f0; border-color: var(--color-danger); }
+
+    /* ── Row selection ── */
+    .item-checkbox { flex-shrink: 0; cursor: pointer; margin-top: 2px; accent-color: var(--color-accent); }
+    .item-row.is-selected { background: var(--item-selected-bg); }
+    .item-row.is-selected:hover { background: var(--item-selected-bg); }
+
+    /* ── Notification ── */
+    .notification {
+      padding: 10px var(--space-4);
+      border-radius: var(--radius-lg);
+      border: 1px solid transparent;
+      margin: 0 var(--space-6) var(--space-4);
+      font-size: var(--font-size-sm);
+      font-weight: 500;
+    }
+    .notification[hidden] { display: none; }
+    .notification--success { background: var(--color-success-bg); border-color: var(--color-success-border); color: var(--color-success-text); }
+    .notification--error   { background: var(--color-danger-bg); border-color: var(--color-danger-border); color: var(--color-danger); }
+
+    /* ── Import confirm panel ── */
+    .import-confirm {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      background: #fffbeb;
+      border: 1px solid #fbbf24;
+      border-radius: var(--radius-lg);
+      margin: 0 var(--space-6) var(--space-4);
+      font-size: var(--font-size-sm);
+    }
+    .import-confirm[hidden] { display: none; }
+    .import-confirm p { flex: 1; margin: 0; color: #78350f; font-weight: 500; }
+    .import-confirm-actions { display: flex; gap: var(--space-2); }
+
+    /* ── Item rows ── */
+    .item-row {
+      border-bottom: 1px solid var(--color-border-subtle);
+      padding: 11px var(--space-4);
+      transition: background 0.1s;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row:hover { background: var(--color-bg); }
+    .item-row.is-editing { background: var(--item-selected-bg); }
+
+    .item-content { display: flex; align-items: flex-start; gap: var(--space-3); }
+    .item-favicon { margin-top: 3px; }
+    .item-main    { flex: 1; min-width: 0; }
+    .item-meta    { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+    .item-date    { font-size: var(--font-size-xs); color: var(--color-text-faint); white-space: nowrap; }
+
+    .item-actions { display: flex; gap: var(--space-3); opacity: 0; transition: opacity 0.12s; }
+    .item-row:hover .item-actions,
+    .item-row.is-editing .item-actions { opacity: 1; }
+
+    .btn-link {
+      background: none; border: none; padding: 0;
+      font-size: var(--font-size-sm); font-family: var(--font-family);
+      color: var(--color-text-muted); cursor: pointer;
+      text-decoration: underline; text-underline-offset: 2px; font-weight: 500;
+    }
+    .btn-link:hover { color: var(--color-accent); }
+    .btn-link--danger:hover { color: var(--color-danger); }
+
+    .flag-btn {
+      background: none; border: none; cursor: pointer;
+      font-size: 14px; line-height: 1; padding: 0 3px;
+      color: var(--color-text-faint);
+      opacity: 0.4;
+      transition: opacity 0.1s, color 0.1s;
+      flex-shrink: 0;
+    }
+    .item-row:hover .flag-btn,
+    .flag-btn--active { opacity: 1; }
+    .flag-btn--active { color: var(--color-accent); }
+    .flag-btn:hover { opacity: 1; color: var(--color-accent); }
+
+    /* ── Edit panel ── */
+    .edit-panel {
+      display: flex; align-items: center; flex-wrap: wrap;
+      gap: var(--space-2); margin-top: var(--space-3);
+      padding-top: var(--space-3); padding-left: 26px;
+      border-top: 1px solid var(--color-border-subtle);
+    }
+    .edit-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+    /* ── Sidebar panel title row ── */
+    .sidebar-panel-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3) var(--space-2) var(--space-2);
+      flex-shrink: 0;
+    }
+    .sidebar-panel-title {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--color-text-muted);
+    }
+    .sidebar-manage-link {
+      background: none; border: none; cursor: pointer;
+      font-family: var(--font-family); font-size: var(--font-size-xs);
+      color: var(--color-accent);
+      text-decoration: underline; text-underline-offset: 2px;
+      padding: 0;
+    }
+    .sidebar-manage-link:hover { opacity: 0.75; }
+
+    /* ── Sidebar tag group cards ── */
+    .sidebar-group {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--space-2);
+      overflow: hidden;
+    }
+
+    .sidebar-group-header {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px var(--space-2);
+      border-bottom: 1px solid var(--color-border-subtle);
+      cursor: default;
+    }
+    .sidebar-group--collapsed .sidebar-group-header { border-bottom: none; }
+    .sidebar-group-header.is-active { background: var(--nav-active-bg); }
+
+    .sidebar-group-header .sidebar-item-label {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: var(--font-size-sm);
+      color: var(--color-text);
+      flex: 1;
+    }
+    .sidebar-group-header.is-active .sidebar-item-label { color: var(--color-accent); }
+    .sidebar-group-header .sidebar-item-label:hover { color: var(--color-accent); }
+
+    .sidebar-group-toggle {
+      background: none; border: none; cursor: pointer;
+      font-size: 8px; line-height: 1;
+      color: var(--color-text-faint);
+      padding: 2px 3px;
+      flex-shrink: 0;
+      border-radius: 3px;
+      transition: background 0.1s, color 0.1s;
+    }
+    .sidebar-group-toggle:hover { background: rgba(0,0,0,0.08); color: var(--color-text-muted); }
+
+    .sidebar-group-children { padding: var(--space-1) 0; }
+
+    /* Children inside card get lighter style and small indent */
+    .sidebar-child-item {
+      padding-left: var(--space-4);
+      font-size: var(--font-size-sm);
+    }
+
+    .sidebar-untagged { font-style: italic; }
+
+    /* ── Sidebar footer: import / export ── */
+    .sidebar-footer {
+      margin-top: auto;
+      flex-shrink: 0;
+      padding: var(--space-2) var(--space-3);
+      border-top: 1px solid var(--color-border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .sidebar-io-btn {
+      display: flex; align-items: center; gap: var(--space-2);
+      background: none; border: none; cursor: pointer;
+      font-family: var(--font-family); font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      padding: 5px var(--space-2);
+      border-radius: var(--radius-sm);
+      text-align: left;
+      transition: background 0.1s, color 0.1s;
+    }
+    .sidebar-io-btn:hover { background: rgba(0,0,0,0.05); color: var(--color-text); }
+    .sidebar-io-btn svg { flex-shrink: 0; opacity: 0.55; }
+
+    /* ── Tag modal ── */
+    .modal-section { margin-bottom: var(--space-5); }
+
+    .modal-section-title {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--color-text-faint);
+      margin-bottom: var(--space-3);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+
+    /* ── Modal group cards ── */
+    .modal-group-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--space-2);
+      overflow: hidden;
+    }
+
+    .modal-group-card-header {
+      display: flex; align-items: center; gap: var(--space-2);
+      padding: 8px var(--space-3);
+      background: var(--color-bg);
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .modal-group-card--collapsed .modal-group-card-header { border-bottom: none; }
+
+    .modal-group-card-toggle {
+      background: none; border: none; cursor: pointer;
+      font-size: 8px; line-height: 1;
+      color: var(--color-text-faint);
+      padding: 2px 3px; flex-shrink: 0;
+      border-radius: 3px;
+      transition: background 0.1s, color 0.1s;
+    }
+    .modal-group-card-toggle:hover { background: rgba(0,0,0,0.08); color: var(--color-text-muted); }
+
+    .modal-name-input--group { font-weight: 600; color: var(--color-text); }
+
+    .modal-group-card-body { padding: var(--space-1) 0; }
+
+    .modal-group-card-body .modal-tag-row {
+      padding-left: var(--space-4);
+      padding-right: var(--space-3);
+    }
+    .modal-group-card-body .modal-tag-row:last-child { border-bottom: none; }
+
+    /* ── Plain tag rows (orphans + card children) ── */
+    .modal-tag-row {
+      display: flex; align-items: center; gap: var(--space-2);
+      padding: 6px 0;
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .modal-tag-row:last-of-type { border-bottom: none; }
+    .modal-tag-row--child  { padding-left: var(--space-5); }
+
+    .modal-name-wrap {
+      flex: 1; min-width: 0;
+      display: flex; align-items: center; gap: 2px;
+    }
+
+    .modal-name-input {
+      /* width set by JS (ch units) so count hugs the text */
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 3px 6px;
+      font-size: var(--font-size-sm); font-family: var(--font-family);
+      color: var(--color-text); background: transparent; outline: none;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .modal-name-input:hover { border-color: var(--color-border); background: var(--color-bg); }
+    .modal-name-input:focus { border-color: var(--color-accent); background: var(--color-surface); }
+
+    .modal-tag-count {
+      font-size: var(--font-size-sm); color: var(--color-text-faint);
+      flex-shrink: 0; white-space: nowrap;
+    }
+
+    .modal-group-cell { flex-shrink: 0; }
+
+    .modal-parent-select {
+      font-family: var(--font-family); font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: 3px var(--space-2);
+      background: var(--color-surface);
+      outline: none; cursor: pointer;
+    }
+    .modal-parent-select:focus { border-color: var(--color-accent); }
+
+    .modal-create-row {
+      display: flex; gap: var(--space-2); align-items: center;
+      padding-top: var(--space-3);
+      margin-top: var(--space-2);
+      border-top: 1px solid var(--color-border-subtle);
+    }
+    .modal-create-row .text-input { flex: 1; }
+    .modal-create-label {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-sm {
+      padding: 4px var(--space-2);
+      font-size: var(--font-size-sm);
+      white-space: nowrap;
+    }
+
+    .btn-icon-danger {
+      flex-shrink: 0;
+      background: none; border: none; cursor: pointer;
+      color: var(--color-text-faint);
+      opacity: 0.4;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.1s, color 0.1s;
+    }
+    .modal-tag-row:hover .btn-icon-danger { opacity: 0.7; }
+    .btn-icon-danger:hover { opacity: 1 !important; color: var(--color-danger); }
+
+    .modal-empty {
+      font-size: var(--font-size-sm); color: var(--color-text-muted);
+      text-align: center; padding: var(--space-5) 0;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body data-page="browse">
+  <div class="app-shell">
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">Link<span class="sidebar-brand-accent">Stash</span></div>
+
+      <nav class="sidebar-nav">
+        <a href="triage.html" class="nav-link">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><line x1="2" y1="6" x2="14" y2="6"/></svg>
+            In-tray
+          </span>
+          <span id="intray-count" class="badge">0</span>
+        </a>
+        <a href="browse.html" class="nav-link is-active">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l6 -2 6 2v8l-6 2-6-2z"/><line x1="8" y1="2" x2="8" y2="14"/></svg>
+            Stash
+          </span>
+          <span id="item-count" class="badge">0</span>
+        </a>
+        <div class="sidebar-nav-group-divider"></div>
+        <a href="watch.html" class="nav-link">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><polygon points="6.5,5.8 6.5,10.2 10.5,8" fill="currentColor" stroke="none"/></svg>
+            Video
+          </span>
+          <span id="watch-count" class="badge">0</span>
+        </a>
+        <a href="actions.html" class="nav-link">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3,2 L3,14"/><path d="M3,2 L10,2 L10,7 L3,7"/></svg>
+            Actions
+          </span>
+          <span id="actions-count" class="badge">0</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-divider"></div>
+
+      <div class="sidebar-panel" id="tag-filter-panel" hidden>
+        <div class="sidebar-panel-title-row">
+          <span class="sidebar-panel-title">Tags</span>
+          <button id="btn-manage-tags" class="sidebar-manage-link">Manage</button>
+        </div>
+        <div id="tag-filter"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="btn-import" class="sidebar-io-btn">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="8,11 8,3"/><polyline points="4,7 8,11 12,7"/><line x1="3" y1="13" x2="13" y2="13"/></svg>
+          Import
+        </button>
+        <button id="btn-export" class="sidebar-io-btn">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="8,3 8,11"/><polyline points="4,7 8,3 12,7"/><line x1="3" y1="13" x2="13" y2="13"/></svg>
+          Export
+        </button>
+        <input id="import-file" type="file" accept=".json" hidden>
+      </div>
+    </aside>
+
+    <!-- ── Content ── -->
+    <div class="content">
+
+      <!-- Gradient header: title + search -->
+      <div class="content-static-header">
+        <div class="content-page-title">Stash</div>
+        <input id="search-input" class="search-input" type="search" placeholder="Search titles and URLs…" autocomplete="off">
+      </div>
+
+      <!-- Bulk-action toolbar (shown when items exist) -->
+      <div class="content-header" id="browse-toolbar" hidden>
+        <label class="select-all-label">
+          <input type="checkbox" id="select-all">
+          <span>Select all</span>
+        </label>
+        <span id="selection-label"></span>
+        <div id="bulk-actions" class="bulk-actions" hidden>
+          <button id="btn-open-selected" class="btn btn-ghost btn-sm">Open tabs</button>
+          <button id="btn-delete-selected" class="btn btn-sm btn-danger-ghost">Delete from stash</button>
+        </div>
+      </div>
+
+      <!-- Scrollable body -->
+      <div class="content-body">
+        <div id="notification" class="notification" hidden></div>
+        <div id="import-confirm" class="import-confirm" hidden>
+          <p id="import-summary"></p>
+          <div class="import-confirm-actions">
+            <button id="btn-confirm-import" class="btn">Confirm import</button>
+            <button id="btn-cancel-import" class="btn btn-ghost">Cancel</button>
+          </div>
+        </div>
+
+        <ul id="item-list" class="item-list"></ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Tag management modal ── -->
+  <div id="tag-modal-overlay" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tag-modal-title">
+      <div class="modal-header">
+        <h2 id="tag-modal-title">Manage tags</h2>
+        <button id="tag-modal-close" class="modal-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg></button>
+      </div>
+      <div id="tag-modal-body" class="modal-body">
+        <!-- rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <script src="../storage/tags.js"></script>
+  <script src="../storage/storage.js"></script>
+  <script src="../shared/utils.js"></script>
+  <script src="browse.js"></script>
+</body>
+</html>

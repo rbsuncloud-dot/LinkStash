@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>LinkStash — Actions</title>
+  <link rel="stylesheet" href="../shared/styles.css">
+  <style>
+    /* ── Static page title header ── */
+    .content-static-header {
+      flex-shrink: 0;
+      padding: var(--space-5) var(--space-5) var(--space-3);
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .content-page-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--color-text);
+    }
+
+    /* ── Sections ── */
+    .actions-section { margin-bottom: var(--space-8); }
+
+    .actions-section-header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .actions-section-title {
+      font-size: var(--font-size-sm);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+      margin: 0;
+    }
+
+    .actions-section--done .actions-section-title {
+      color: var(--color-text-faint);
+    }
+
+    /* ── Action rows ── */
+    .action-list { list-style: none; }
+
+    .action-row {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-2);
+      border-bottom: 1px solid var(--color-border-subtle);
+      transition: background 0.1s;
+    }
+    .action-row:hover { background: var(--color-bg); }
+
+    /* ── Circular toggle ── */
+    .action-toggle {
+      appearance: none;
+      -webkit-appearance: none;
+      flex-shrink: 0;
+      margin-top: 2px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 2px solid var(--color-border);
+      cursor: pointer;
+      background: transparent;
+      transition: border-color 0.15s, background 0.15s;
+      position: relative;
+    }
+    .action-toggle:hover {
+      border-color: var(--color-accent);
+    }
+    .action-toggle:checked {
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2,6 5,9 10,3'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 10px;
+    }
+
+    /* ── Row body ── */
+    .action-favicon {
+      flex-shrink: 0;
+      width: 16px; height: 16px;
+      margin-top: 2px;
+    }
+
+    .action-main { flex: 1; min-width: 0; }
+
+    .action-title {
+      display: block;
+      font-weight: 500;
+      color: var(--color-text);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: var(--font-size-base);
+    }
+    .action-title:hover { text-decoration: underline; }
+
+    .action-url {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .action-meta {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-faint);
+      margin-top: var(--space-1);
+    }
+
+    /* ── Done state ── */
+    .action-row--done .action-title {
+      text-decoration: line-through;
+      color: var(--color-text-faint);
+    }
+    .action-row--done .action-url {
+      opacity: 0.5;
+    }
+    .action-row--done { opacity: 0.65; }
+
+    /* ── Remove flag ── */
+    .action-unflag {
+      flex-shrink: 0;
+      background: none; border: none; cursor: pointer;
+      font-size: 13px; line-height: 1;
+      color: var(--color-text-faint);
+      opacity: 0;
+      padding: 2px 4px;
+      border-radius: var(--radius-sm);
+      transition: opacity 0.1s, color 0.1s;
+      margin-top: 1px;
+    }
+    .action-row:hover .action-unflag { opacity: 0.5; }
+    .action-unflag:hover { opacity: 1 !important; color: var(--color-danger); }
+
+    /* ── Clear completed button ── */
+    .clear-completed-wrap {
+      padding-top: var(--space-3);
+    }
+    .btn-clear {
+      background: none;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 5px var(--space-3);
+      font-size: var(--font-size-sm);
+      font-family: var(--font-family);
+      color: var(--color-text-muted);
+      cursor: pointer;
+    }
+    .btn-clear:hover {
+      border-color: var(--color-danger);
+      color: var(--color-danger);
+      background: var(--color-danger-bg, #fff5f5);
+    }
+
+    /* ── Empty states ── */
+    .actions-empty {
+      padding: var(--space-5) var(--space-2);
+      color: var(--color-text-faint);
+      font-size: var(--font-size-sm);
+      font-style: italic;
+    }
+  </style>
+</head>
+<body data-page="actions">
+  <div class="app-shell">
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">Link<span class="sidebar-brand-accent">Stash</span></div>
+
+      <nav class="sidebar-nav">
+        <a href="triage.html" class="nav-link">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2"/><line x1="2" y1="6" x2="14" y2="6"/></svg>
+            In-tray
+          </span>
+          <span id="intray-count" class="badge">0</span>
+        </a>
+        <a href="browse.html" class="nav-link">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l6 -2 6 2v8l-6 2-6-2z"/><line x1="8" y1="2" x2="8" y2="14"/></svg>
+            Stash
+          </span>
+        </a>
+        <div class="sidebar-nav-group-divider"></div>
+        <a href="watch.html" class="nav-link">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><polygon points="6.5,5.8 6.5,10.2 10.5,8" fill="currentColor" stroke="none"/></svg>
+            Video
+          </span>
+          <span id="watch-count" class="badge">0</span>
+        </a>
+        <a href="actions.html" class="nav-link is-active">
+          <span class="nav-link-inner">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3,2 L3,14"/><path d="M3,2 L10,2 L10,7 L3,7"/></svg>
+            Actions
+          </span>
+          <span id="actions-count" class="badge">0</span>
+        </a>
+      </nav>
+    </aside>
+
+    <!-- ── Content ── -->
+    <div class="content">
+      <!-- Page title -->
+      <div class="content-static-header">
+        <div class="content-page-title">Actions</div>
+      </div>
+
+      <div class="content-body">
+
+        <div id="empty-state" class="empty-state" hidden>
+          <p>No action items yet.<br>
+          Star any bookmark in the In-tray or Stash to flag it as an action.</p>
+        </div>
+
+        <!-- Active section -->
+        <div id="active-section" class="actions-section" hidden>
+          <div class="actions-section-header">
+            <h2 class="actions-section-title">Active</h2>
+            <span id="active-count" class="badge">0</span>
+          </div>
+          <ul id="active-list" class="action-list"></ul>
+        </div>
+
+        <!-- Done section -->
+        <div id="done-section" class="actions-section actions-section--done" hidden>
+          <div class="actions-section-header">
+            <h2 class="actions-section-title">Done</h2>
+            <span id="done-count" class="badge">0</span>
+          </div>
+          <ul id="done-list" class="action-list"></ul>
+          <div class="clear-completed-wrap">
+            <button id="btn-clear-completed" class="btn-clear">Clear completed</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="../storage/tags.js"></script>
+  <script src="../storage/storage.js"></script>
+  <script src="../shared/utils.js"></script>
+  <script src="actions.js"></script>
+</body>
+</html>
